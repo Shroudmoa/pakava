@@ -1,0 +1,5 @@
+/pakava
+*.exe
+*.test
+.bashling_state
+.DS_Store

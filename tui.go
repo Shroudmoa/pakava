@@ -123,9 +123,12 @@ func (m model) editConfigCmd() tea.Cmd {
 	if editor == "" {
 		editor = "vi"
 	}
-	// ensure config exists
-	_ = writeDefaultConfig(configPath())
-	c := exec.Command(editor, configPath())
+	// ensure config exists, but never overwrite an existing config
+	path := configPath()
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		_ = writeDefaultConfig(path)
+	}
+	c := exec.Command(editor, path)
 	return tea.ExecProcess(c, func(err error) tea.Msg { return editorFinishedMsg{err: err} })
 }
 

@@ -68,16 +68,6 @@ func configPath() string {
 	return filepath.Join(home, configRel)
 }
 
-func detectSources() []string {
-	var found []string
-	for _, s := range sourceOrder {
-		if _, err := exec.LookPath(sourceBinaries[s]); err == nil {
-			found = append(found, s)
-		}
-	}
-	return found
-}
-
 func detectElevator() string {
 	for _, c := range []string{"sudo", "doas", "pkexec"} {
 		if _, err := exec.LookPath(c); err == nil {
@@ -100,40 +90,40 @@ func LoadConfig() (*Config, error) {
 	if err != nil {
 		return defaultConfig(), nil
 	}
-	var cfg Config
-	if err := toml.Unmarshal(data, &cfg); err != nil {
+	// Start from defaults so missing/unknown-new keys stay enabled (opt-out).
+	cfg := defaultConfig()
+	if err := toml.Unmarshal(data, cfg); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
 	if cfg.Elevator.Command == "" {
 		cfg.Elevator.Command = detectElevator()
 	}
-	return &cfg, nil
+	return cfg, nil
 }
 
 func defaultConfig() *Config {
-	cfg := &Config{}
-	detected := map[string]bool{}
-	for _, s := range detectSources() {
-		detected[s] = true
-	}
-	cfg.Sources = SourcesConfig{
-		Apt:       detected["apt"],
-		Apk:       detected["apk"],
-		Dnf:       detected["dnf"],
-		Pacman:    detected["pacman"],
-		Paru:      detected["paru"],
-		Yay:       detected["yay"],
-		Zypper:    detected["zypper"],
-		Xbps:      detected["xbps"],
-		Eopkg:     detected["eopkg"],
-		Emerge:    detected["emerge"],
-		RpmOstree: detected["rpm-ostree"],
-		Guix:      detected["guix"],
-		Opkg:      detected["opkg"],
-		Flatpak:   detected["flatpak"],
-		Snap:      detected["snap"],
-		Brew:      detected["brew"],
-		Nix:       detected["nix"],
+	// All sources default to true (opt-out). EnabledSources() still filters
+	// to binaries that actually exist on PATH.
+	cfg := &Config{
+		Sources: SourcesConfig{
+			Apt:       true,
+			Apk:       true,
+			Dnf:       true,
+			Pacman:    true,
+			Paru:      true,
+			Yay:       true,
+			Zypper:    true,
+			Xbps:      true,
+			Eopkg:     true,
+			Emerge:    true,
+			RpmOstree: true,
+			Guix:      true,
+			Opkg:      true,
+			Flatpak:   true,
+			Snap:      true,
+			Brew:      true,
+			Nix:       true,
+		},
 	}
 	cfg.Elevator.Command = detectElevator()
 	return cfg
@@ -142,7 +132,8 @@ func defaultConfig() *Config {
 func writeDefaultConfig(path string) error {
 	cfg := defaultConfig()
 	var b strings.Builder
-	b.WriteString("# pakava config — auto-created. Toggle sources you want.\n")
+	b.WriteString("# pakava config — auto-created. Set a source to false to disable it.\n")
+	b.WriteString("# All sources default to true; only installed managers are shown.\n")
 	b.WriteString("[sources]\n")
 	for _, s := range sourceOrder {
 		b.WriteString(fmt.Sprintf("%s = %v\n", s, cfg.sourceEnabled(s)))
